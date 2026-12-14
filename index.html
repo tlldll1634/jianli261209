@@ -432,7 +432,17 @@ header{position:fixed;z-index:20;top:0;left:0;width:100%;padding:22px 4.2vw;disp
 .video-actions button[aria-pressed=true]{background:#444;color:white}
 .video-status{text-align:center;font-size:12px;color:#555;min-height:1.4em}
 @media(max-width:700px){#work-dialog{padding:10px 5vw 60px}.video-card{max-width:100%}.video-poster img,#work-content video{max-height:62vh!important}.video-card{margin-bottom:28px}}
-</style><style id="performance-v30">body.detail-open > :not(#work-dialog):not(script):not(template){visibility:hidden!important;animation-play-state:paused!important}body.detail-open > :not(#work-dialog) *{animation-play-state:paused!important}.video-status{min-height:1.5em}.video-status button{font:inherit;border:0;background:transparent;text-decoration:underline;cursor:pointer;color:inherit}</style></head>
+</style><style id="performance-v30">body.detail-open > :not(#work-dialog):not(script):not(template){visibility:hidden!important;animation-play-state:paused!important}body.detail-open > :not(#work-dialog) *{animation-play-state:paused!important}.video-status{min-height:1.5em}.video-status button{font:inherit;border:0;background:transparent;text-decoration:underline;cursor:pointer;color:inherit}</style><style id="mobile-about-gap-v31">
+@media(max-width:700px){
+ .about{padding-bottom:12px}
+ .boat-stage{min-height:0;padding-bottom:12px}
+ .boat-stage .about-copy p:last-child{margin-bottom:0}
+ .skills-section{padding-top:128px}
+}
+@media(max-width:700px) and (prefers-reduced-motion:reduce){
+ .skills-section{padding-top:48px}
+}
+</style></head>
 <body>
 <header><a class="brand" href="#top">LUANA / 项阳</a><nav class="nav"><a href="#works">PROJECTS</a><a href="#about">ABOUT</a><a href="#">中文 / EN</a></nav></header>
 <div class="cursor" id="cursor">项</div><div class="ripple" id="ripple"></div>
