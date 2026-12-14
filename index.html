@@ -432,7 +432,7 @@ header{position:fixed;z-index:20;top:0;left:0;width:100%;padding:22px 4.2vw;disp
 .video-actions button[aria-pressed=true]{background:#444;color:white}
 .video-status{text-align:center;font-size:12px;color:#555;min-height:1.4em}
 @media(max-width:700px){#work-dialog{padding:10px 5vw 60px}.video-card{max-width:100%}.video-poster img,#work-content video{max-height:62vh!important}.video-card{margin-bottom:28px}}
-</style></head>
+</style><style id="performance-v30">body.detail-open > :not(#work-dialog):not(script):not(template){visibility:hidden!important;animation-play-state:paused!important}body.detail-open > :not(#work-dialog) *{animation-play-state:paused!important}.video-status{min-height:1.5em}.video-status button{font:inherit;border:0;background:transparent;text-decoration:underline;cursor:pointer;color:inherit}</style></head>
 <body>
 <header><a class="brand" href="#top">LUANA / 项阳</a><nav class="nav"><a href="#works">PROJECTS</a><a href="#about">ABOUT</a><a href="#">中文 / EN</a></nav></header>
 <div class="cursor" id="cursor">项</div><div class="ripple" id="ripple"></div>
@@ -544,7 +544,7 @@ try { (() => {
   }
   function animateWater(now){
     frameId=0;
-    if(!active)return;
+    if(!active||document.body.classList.contains("detail-open"))return;
     const dt=Math.min(.034,(now-(lastFrame||now))/1000);lastFrame=now;
     drawWater(now);
     const gr=gallery.getBoundingClientRect(),hr=hero.getBoundingClientRect();
@@ -573,6 +573,7 @@ try { (() => {
     });
     if(waves.length||moving||states.some(p=>Math.abs(p.x)+Math.abs(p.y)+Math.abs(p.vx)+Math.abs(p.vy)+Math.abs(p.angle)>.15)) frameId=requestAnimationFrame(animateWater);
   }
+  document.addEventListener("portfolio-resume",()=>{if(ctx&&!reduceMotion&&active&&!frameId){lastFrame=0;frameId=requestAnimationFrame(animateWater);}});
   if(ctx){
     resizeWater();if(window.ResizeObserver)new ResizeObserver(resizeWater).observe(hero);else window.addEventListener('resize',resizeWater);
     if(!reduceMotion){
@@ -589,14 +590,18 @@ try { (() => {
     window.setTimeout(() => el.remove(), 720);
   };
   if (cursor && finePointer) {
+    let cursorFrame=0;
     const moveCursor = () => {
+      cursorFrame=0;
+      if(document.body.classList.contains("detail-open"))return;
       cursorX += (mouseX - cursorX) * .24;
       cursorY += (mouseY - cursorY) * .24;
       cursor.style.left = `${cursorX}px`;
       cursor.style.top = `${cursorY}px`;
-      requestAnimationFrame(moveCursor);
+      cursorFrame=requestAnimationFrame(moveCursor);
     };
     moveCursor();
+    document.addEventListener("portfolio-resume",()=>{if(!cursorFrame)moveCursor();});
     window.setInterval(() => {
       phase = 1 - phase;
       cursor.textContent = phase ? '阳' : '项';
@@ -606,7 +611,7 @@ try { (() => {
       el.addEventListener('pointerleave', () => cursor.classList.remove('active'));
     });
     window.addEventListener('pointermove', e => {
-      if (e.pointerType !== 'mouse') return;
+      if (e.pointerType !== 'mouse' || document.body.classList.contains('detail-open')) return;
       mouseX = e.clientX; mouseY = e.clientY;
       const now = performance.now();
       if (!reduceMotion && now - lastRipple > 150) {
@@ -646,6 +651,7 @@ try { (() => {
       const centerX = x + (index - 1.5) * 3;
       const centerY = y + 27 + index * 2;
       function animate(t) {
+        if(document.body.classList.contains("detail-open")){glyph.remove();activeGlyphs.delete(glyph);return;}
         const p = Math.max(0, Math.min(1, (t - start) / duration));
         if (t < start) {
           glyph.style.left = `${centerX}px`;
@@ -745,8 +751,9 @@ try { (() => {
       groups=[...map.values()];measureNeeded=false;
     }
     let boatActive=true,boatFrame=0;
+    document.addEventListener("portfolio-resume",()=>{if(boatActive&&!boatFrame){lastScroll=scrollY;boatFrame=requestAnimationFrame(frame);}});
     function frame(){
-      boatFrame=0;if(!boatActive)return;
+      boatFrame=0;if(!boatActive||document.body.classList.contains("detail-open"))return;
       const r=stage.getBoundingClientRect(), scroll=window.scrollY;
       const delta=scroll-lastScroll;if(Math.abs(delta)>.2)direction=Math.sign(delta);lastScroll=scroll;
       if(measureNeeded)measure();
@@ -803,21 +810,37 @@ try { (() => {
  const lazy=Array.from(document.querySelectorAll('img[data-lazy]'));
  function loadImage(img){if(!img.hasAttribute('src')&&img.dataset.lazy)img.src=img.dataset.lazy;}
  if(window.IntersectionObserver){const observer=new IntersectionObserver(entries=>entries.forEach(e=>{if(e.isIntersecting){loadImage(e.target);observer.unobserve(e.target);}}),{rootMargin:'240px'});lazy.forEach(i=>observer.observe(i));}else lazy.forEach(loadImage);
+ function releaseVideo(card){
+   if(card._abort)card._abort.abort();
+   card._abort=null;
+   const v=card.querySelector('video');if(v){v.pause();v.removeAttribute('src');v.load();}
+   if(card._url){URL.revokeObjectURL(card._url);card._url=null;}
+ }
  function openVideo(card, quality, autoplay){
    const player=card.querySelector('.video-player'), status=card.querySelector('.video-status'), poster=card.querySelector('.video-poster');
    const old=player.querySelector('video'), position=old&&isFinite(old.currentTime)?old.currentTime:0;
-   if(old){old.pause();old.removeAttribute('src');old.load();player.textContent='';}
+   releaseVideo(card);player.textContent='';
+   const token=(card._token||0)+1;card._token=token;
+   const live=()=>card.isConnected&&card._token===token&&!dialog.hidden;
    const src=quality==='hd'?card.dataset.hd:card.dataset.standard;
    card.querySelectorAll('[data-quality]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.quality===quality)));
    card.querySelector('.video-direct').href=src;
-   const video=document.createElement('video');video.controls=true;video.preload='none';video.setAttribute('playsinline','');video.setAttribute('webkit-playsinline','');video.setAttribute('x5-playsinline','');video.poster=poster.querySelector('img').getAttribute('src');video.src=src;
-   poster.hidden=true;player.appendChild(video);status.textContent='正在加载 / Loading…';
+   const video=document.createElement('video');video.controls=true;video.preload='auto';video.setAttribute('playsinline','');video.setAttribute('webkit-playsinline','');video.setAttribute('x5-playsinline','');video.poster=poster.querySelector('img').getAttribute('src');
+   poster.hidden=true;player.appendChild(video);
+   let started=false;
+   function start(url){if(!live()||started)return;started=true;video.src=url;video.load();status.textContent='已准备播放 / Ready to play';if(autoplay){const p=video.play();if(p&&p.catch)p.catch(()=>{if(live())status.textContent='点击播放器开始 / Tap to play';});}}
    video.addEventListener('loadedmetadata',()=>{if(position&&position<video.duration)try{video.currentTime=position}catch(e){}});
-   video.addEventListener('playing',()=>{status.textContent='';content.querySelectorAll('video').forEach(v=>{if(v!==video)v.pause();});});
-   video.addEventListener('waiting',()=>{status.textContent='网络缓冲中，可切换流畅画质 / Buffering…';});
-   video.addEventListener('canplay',()=>{status.textContent='';});
-   video.addEventListener('error',()=>{if(quality==='standard'&&!card.dataset.retried){card.dataset.retried='1';openVideo(card,'hd',false);status.textContent='已切换兼容编码，点击播放 / Compatibility mode';}else status.textContent='播放失败：尝试另一画质或独立播放 / Try another quality or open directly.';});
-   if(autoplay){const play=video.play();if(play&&play.catch)play.catch(()=>{status.textContent='点击视频播放 / Tap to play';});}
+   video.addEventListener('playing',()=>{if(live())status.textContent='';});
+   video.addEventListener('waiting',()=>{if(live()&&started)status.textContent='正在缓冲 / Buffering…';});
+   video.addEventListener('canplay',()=>{if(live()&&started&&!video.paused)status.textContent='';});
+   video.addEventListener('error',()=>{if(!live()||!started)return;if(card._url){URL.revokeObjectURL(card._url);card._url=null;started=false;start(src);}else if(quality==='standard'&&!card.dataset.retried){card.dataset.retried='1';openVideo(card,'hd',false);}else status.textContent='播放失败：尝试另一画质或独立播放 / Try another quality or open directly.';});
+   if(!window.fetch||!window.AbortController||!window.URL||!URL.createObjectURL){start(src);return;}
+   const controller=new AbortController();card._abort=controller;
+   status.textContent='正在预缓冲，加载完毕后连续播放 / Preparing smooth playback… ';
+   const skip=document.createElement('button');skip.type='button';skip.textContent='直接播放 / Play now';status.appendChild(skip);
+   skip.onclick=()=>{controller.abort();start(src);};
+   const timeout=setTimeout(()=>{if(live()&&!started){controller.abort();start(src);}},25000);
+   fetch(src,{signal:controller.signal,cache:'default'}).then(response=>{if(!response.ok)throw Error('HTTP '+response.status);return response.blob();}).then(blob=>{if(!live()||started)return;card._url=URL.createObjectURL(blob.type==='video/mp4'?blob:new Blob([blob],{type:'video/mp4'}));start(card._url);}).catch(()=>{if(live()&&!started)start(src);}).then(()=>clearTimeout(timeout));
  }
  function initVideo(card){
    let quality='standard';
@@ -825,8 +848,8 @@ try { (() => {
    card.querySelectorAll('[data-quality]').forEach(b=>b.addEventListener('click',()=>{quality=b.dataset.quality;card.querySelectorAll('[data-quality]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));card.querySelector('.video-direct').href=quality==='hd'?card.dataset.hd:card.dataset.standard;if(card.querySelector('video'))openVideo(card,quality,true);}));
  }
  function closeWork(){
-   content.querySelectorAll('video').forEach(v=>{v.pause();v.removeAttribute('src');v.load();});
-   dialog.hidden=true;content.textContent='';document.body.style.cssText=oldStyle||'';window.scrollTo(0,savedScroll);if(previous)try{previous.focus({preventScroll:true});}catch(e){}
+   content.querySelectorAll('.video-card').forEach(card=>{card._token=(card._token||0)+1;releaseVideo(card);});
+   dialog.hidden=true;content.textContent='';document.body.classList.remove('detail-open');document.body.style.cssText=oldStyle||'';window.scrollTo(0,savedScroll);document.dispatchEvent(new Event('portfolio-resume'));if(previous)try{previous.focus({preventScroll:true});}catch(e){}
  }
  document.addEventListener('pointerdown',e=>{start={x:e.clientX,y:e.clientY};},{passive:true});
  document.addEventListener('click',e=>{
@@ -835,7 +858,7 @@ try { (() => {
    previous=link;savedScroll=window.scrollY;oldStyle=document.body.style.cssText;
    content.textContent='';content.appendChild(document.getElementById('work-'+link.dataset.project).content.cloneNode(true));content.querySelectorAll('.video-card').forEach(initVideo);
    document.body.style.position='fixed';document.body.style.top=-savedScroll+'px';document.body.style.width='100%';document.body.style.overflow='hidden';
-   dialog.hidden=false;dialog.scrollTop=0;close.focus({preventScroll:true});
+   document.body.classList.add('detail-open');dialog.hidden=false;dialog.scrollTop=0;close.focus({preventScroll:true});
    if(link.dataset.media!==undefined){const target=content.querySelectorAll('article>img,article>.video-card')[Number(link.dataset.media)];if(target)requestAnimationFrame(()=>{dialog.scrollTop=target.getBoundingClientRect().top-dialog.getBoundingClientRect().top+dialog.scrollTop-72;});}
  });
  close.onclick=closeWork;document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!dialog.hidden)closeWork();});
